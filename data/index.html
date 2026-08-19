@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Abedai — Smart Bin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="brand-mark">
+        <!-- Links to your existing logo.jpeg in the data folder -->
+        <img src="/logo.jpeg" alt="Abedai Technologies">
+      </div>
+      <div class="brand-text">
+        <b>ABEDAI</b>
+        <span>TECHNOLOGIES</span>
+      </div>
+    </div>
+    <div class="pills">
+      <!-- Added IDs so JS can update these dynamically -->
+      <div class="pill waiting" id="stateBadge"><span class="dot"></span>WAITING</div>
+      <div class="pill auto" id="modeBadge">AUTO</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <!-- UPDATED: "LIVE FEED" to "LIVE" -->
+      <div class="panel-title">LIVE</div>
+      <div class="feed">
+        <svg class="gear-watermark" viewBox="0 0 100 100" fill="none">
+          <path d="M50 6 L58 6 L58 16 L67 18 L73 10 L80 17 L74 25 L78 33 L88 34 L88 42 L78 44 L74 52 L80 60 L73 67 L67 60 L58 62 L58 72 L50 72 L50 62 L41 60 L35 67 L28 60 L34 52 L30 44 L20 42 L20 34 L30 33 L34 25 L28 17 L35 10 L41 18 L50 16 Z"
+            stroke="#206ed3" stroke-width="2.5"/>
+        </svg>
+        <div class="feed-label"><span class="rec"></span>BIN-04 · ENVIRONMENT STREAM</div>
+        
+        <!-- Placeholder - Will be replaced by ESP32-CAM stream when uploaded -->
+        <div class="feed-empty">— NO SIGNAL —</div>
+        <div class="corner tl"></div><div class="corner tr"></div>
+        <div class="corner bl"></div><div class="corner br"></div>
+      </div>
+    </div>
+
+    <div class="side-stack">
+      <div class="panel status">
+        <div class="panel-title">STATUS</div>
+        <!-- Added ID for dynamic fill bar width -->
+        <div class="fill-bar"><i id="fillBar" style="width:0%"></i></div>
+        <!-- Added IDs for dynamic text values -->
+        <div class="stat-row"><span class="label">Fill Level</span><span class="value" id="fillDisplay">0%</span></div>
+        <div class="stat-row"><span class="label">Bin State</span><span class="value tint" id="binState">Closed</span></div>
+        <div class="stat-row"><span class="label">Person</span><span class="value tint" id="personState">No</span></div>
+      </div>
+
+      <div class="panel controls">
+        <div class="panel-title">CONTROLS</div>
+        <div class="controls-grid">
+          <!-- REMOVED ALL EMOJIS -->
+          <button class="btn active-auto" id="autoBtn" onclick="setAuto()">AUTO</button>
+          <button class="btn manual" id="manualBtn" onclick="setManual()">MANUAL</button>
+          <button class="btn open" onclick="openBin()">OPEN</button>
+          <button class="btn close" onclick="closeBin()">CLOSE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== FUNCTIONAL JAVASCRIPT ADDED ========== -->
+<script>
+    // --- Functions to call the ESP32 endpoints ---
+    function setAuto() {
+        fetch('/mode?mode=auto').then(() => {
+            document.getElementById('modeBadge').innerHTML = 'AUTO';
+            document.getElementById('modeBadge').className = 'pill auto';
+            document.getElementById('autoBtn').className = 'btn active-auto';
+            document.getElementById('manualBtn').className = 'btn manual';
+        });
+    }
+    function setManual() {
+        fetch('/mode?mode=manual').then(() => {
+            document.getElementById('modeBadge').innerHTML = 'MANUAL';
+            document.getElementById('modeBadge').className = 'pill manual';
+            document.getElementById('manualBtn').className = 'btn active-auto';
+            document.getElementById('autoBtn').className = 'btn manual';
+        });
+    }
+    function openBin() { fetch('/open'); }
+    function closeBin() { fetch('/close'); }
+    
+    // --- Live Data Polling (updates dashboard every 500ms) ---
+    setInterval(() => {
+        fetch('/data')
+        .then(res => res.json())
+        .then(data => {
+            // Update Stats
+            document.getElementById('fillDisplay').innerHTML = Math.round(data.fill) + '%';
+            document.getElementById('fillBar').style.width = Math.round(data.fill) + '%';
+            document.getElementById('binState').innerHTML = data.isOpen ? 'Open' : 'Closed';
+            document.getElementById('personState').innerHTML = data.personDetected ? 'Yes' : 'No';
+            
+            // Update State Badge
+            let badge = document.getElementById('stateBadge');
+            let stateName = data.state.toLowerCase();
+            badge.className = 'pill ' + stateName;
+            if(stateName === 'idle' || stateName === 'waiting') {
+                badge.innerHTML = '<span class="dot"></span>' + data.state;
+            } else {
+                badge.innerHTML = data.state;
+            }
+        })
+        .catch(err => console.log("Waiting for ESP32 connection..."));
+    }, 500); 
+</script>
+</body>
+</html>
